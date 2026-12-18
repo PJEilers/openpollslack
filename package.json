@@ -41,5 +41,8 @@
     "@eslint/js": "^9",
     "eslint": "^9",
     "globals": "^17.15.0"
+  },
+  "resolutions": {
+    "@slack/socket-mode": "^1.3.6"
   }
 }
