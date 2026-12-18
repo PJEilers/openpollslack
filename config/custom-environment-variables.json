@@ -5,6 +5,7 @@
   "client_id": "SLACK_CLIENT_ID",
   "client_secret": "SLACK_CLIENT_SECRET",
   "signing_secret": "SLACK_SIGNING_SECRET",
+  "app_token": "SLACK_APP_TOKEN",
   "state_secret": "SLACK_STATE_SECRET",
   "redirect_uri": "SLACK_REDIRECT_URI",
   "oauth_success": "OAUTH_SUCCESS_URL",

@@ -96,6 +96,14 @@ For both question and choices, feel free to use slack's emoji, `*bold*` `~strike
 
 Wiki pages are available to help you with the [app configuration](https://gitlab.com/KazuAlex/openpollslack/-/wikis/Self-hosted-installation-(v2)) and the [web page configuration](https://gitlab.com/KazuAlex/openpollslack/-/wikis/Web-page).
 
+### Socket Mode
+
+If your server can't be reached from the internet, run the app in Socket Mode. The app then opens a connection to Slack, and commands, button clicks and events arrive over it.
+1. In your Slack app settings, enable **Socket Mode**, and create an app-level token with the `connections:write` scope.
+2. Set that token (`xapp-...`) as `app_token` in `config/default.json`, or as the `SLACK_APP_TOKEN` environment variable.
+
+The install page (`/slack/install`) and `/ping` are still served over HTTP on `port`. Only your browser needs to reach them. Without an app token, the app runs in HTTP mode and Slack must be able to reach `/slack/commands`, `/slack/actions` and `/slack/events`.
+
 ## Known issues
 
 ### More than 15 options

@@ -1,4 +1,4 @@
-const { App, ExpressReceiver, LogLevel } = require('@slack/bolt');
+const { App, ExpressReceiver, SocketModeReceiver, LogLevel } = require('@slack/bolt');
 const config = require('config');
 
 const { MongoClient } = require('mongodb');
@@ -40,8 +40,22 @@ try {
   process.exit();
 }
 
-const receiver = new ExpressReceiver({
-  signingSecret: signing_secret,
+// Plain redirect that works with both Express (HTTP mode) and Node's own
+// http.ServerResponse (Socket Mode's OAuth server).
+function redirect(res, location) {
+  res.writeHead(302, { Location: location });
+  res.end();
+}
+
+// Socket Mode is used when an app-level token (xapp-...) is configured: Slack
+// then delivers commands, actions and events over a WebSocket the app opens, so
+// the server need not be reachable from the internet. Without one, the app
+// receives them over HTTP at /slack/commands, /slack/actions and /slack/events.
+const appToken = config.has('app_token') && config.get('app_token') ? config.get('app_token') : null;
+const socketMode = appToken !== null;
+const httpPort = process.env.PORT || port;
+
+const receiverOptions = {
   clientId: config.get('client_id'),
   clientSecret: config.get('client_secret'),
   scopes: ['commands', 'chat:write.public', 'chat:write', 'groups:write'],
@@ -49,20 +63,18 @@ const receiver = new ExpressReceiver({
   // Optional: the full OAuth redirect URL, e.g. https://example.com/slack/oauth_redirect.
   // Must be listed under the Slack app's OAuth & Permissions > Redirect URLs.
   redirectUri: config.has('redirect_uri') && config.get('redirect_uri') ? config.get('redirect_uri') : undefined,
-  endpoints: {
-    events: '/slack/events',
-    commands: '/slack/commands',
-    actions: '/slack/actions',
-  },
   installerOptions: {
     installPath: '/slack/install',
     redirectUriPath: '/slack/oauth_redirect',
+    // Port of the HTTP server for the install flow and /ping in Socket Mode.
+    port: httpPort,
     callbackOptions: {
       success: (installation, installOptions, req, res) => {
-        res.redirect(config.get('oauth_success'));
+        redirect(res, config.get('oauth_success'));
       },
       failure: (error, installOptions , req, res) => {
-        res.redirect(config.get('oauth_failure'));
+        console.error('OAuth installation failed:', error);
+        redirect(res, config.get('oauth_failure'));
       },
     },
   },
@@ -87,11 +99,37 @@ const receiver = new ExpressReceiver({
     },
   },
   logLevel: LogLevel.DEBUG,
-});
+};
 
-receiver.router.get('/ping', (req, res) => {
-  res.status(200).send('pong');
-})
+let receiver;
+if (socketMode) {
+  receiver = new SocketModeReceiver({
+    ...receiverOptions,
+    appToken,
+    customRoutes: [{
+      path: '/ping',
+      method: ['GET'],
+      handler: (req, res) => {
+        res.writeHead(200);
+        res.end('pong');
+      },
+    }],
+  });
+} else {
+  receiver = new ExpressReceiver({
+    ...receiverOptions,
+    signingSecret: signing_secret,
+    endpoints: {
+      events: '/slack/events',
+      commands: '/slack/commands',
+      actions: '/slack/actions',
+    },
+  });
+
+  receiver.router.get('/ping', (req, res) => {
+    res.status(200).send('pong');
+  });
+}
 
 const app = new App({
   receiver: receiver,
@@ -564,9 +602,9 @@ const modalBlockInput = {
   await migrations?.migrate();
   console.log('End database migration.')
 
-  await app.start(process.env.PORT || port);
+  await app.start(httpPort);
 
-  console.log('Bolt app is running!');
+  console.log(`Bolt app is running in ${socketMode ? 'Socket Mode' : 'HTTP mode'}!`);
 
   require('./utils/scheduled-polls').startScheduledPolls({ app, orgCol, config, createPollView, createCmdFromInfos });
 })();
