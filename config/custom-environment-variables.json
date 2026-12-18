@@ -6,6 +6,7 @@
   "client_secret": "SLACK_CLIENT_SECRET",
   "signing_secret": "SLACK_SIGNING_SECRET",
   "state_secret": "SLACK_STATE_SECRET",
+  "redirect_uri": "SLACK_REDIRECT_URI",
   "oauth_success": "OAUTH_SUCCESS_URL",
   "oauth_failure": "OAUTH_FAILURE_URL",
   "support_url": "SUPPORT_URL",

@@ -46,6 +46,9 @@ const receiver = new ExpressReceiver({
   clientSecret: config.get('client_secret'),
   scopes: ['commands', 'chat:write.public', 'chat:write', 'groups:write'],
   stateSecret: config.get('state_secret'),
+  // Optional: the full OAuth redirect URL, e.g. https://example.com/slack/oauth_redirect.
+  // Must be listed under the Slack app's OAuth & Permissions > Redirect URLs.
+  redirectUri: config.has('redirect_uri') && config.get('redirect_uri') ? config.get('redirect_uri') : undefined,
   endpoints: {
     events: '/slack/events',
     commands: '/slack/commands',
