@@ -53,6 +53,7 @@ Add a `scheduled_polls` list to your `config/default.json`. This example posts a
 - `team_id` (optional): required only when several workspaces have installed the app
 - `locale` (optional): language for day and month names (default `en-GB`)
 - `anonymous`, `hidden`, `limit` (optional): same as the `/poll` flags, e.g. `"anonymous": true`, `"limit": 2`
+- `pin` (optional): `true` to pin each new poll and unpin the one this schedule posted before it. The app must be a member of the channel (`/invite` it), and needs the `pins:write` scope: reinstall the app once after upgrading
 
 To post a scheduled poll right away for testing, start the app with `SCHEDULED_POLLS_RUN_NOW=dev-daily node index.js`, or with `SCHEDULED_POLLS_RUN_NOW=all` to post all of them.  
 Polls are posted only while the app is running.

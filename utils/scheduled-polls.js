@@ -63,7 +63,8 @@ async function getBotToken(orgCol, teamId) {
   return docs[0].bot.token;
 }
 
-async function postScheduledPoll(poll, { app, orgCol, createPollView, createCmdFromInfos }) {
+async function postScheduledPoll(poll, deps) {
+  const { app, orgCol, createPollView, createCmdFromInfos } = deps;
   const question = poll.question;
   const options = buildOptions(poll);
   const isAnonymous = !!poll.anonymous;
@@ -80,12 +81,59 @@ async function postScheduledPoll(poll, { app, orgCol, createPollView, createCmdF
   }
 
   const token = await getBotToken(orgCol, poll.team_id);
-  await app.client.chat.postMessage({
+  const res = await app.client.chat.postMessage({
     token,
     channel: poll.channel,
     blocks,
     text: `Poll : ${question}`,
   });
+
+  if (poll.pin) {
+    await pinAndUnpinPrevious(poll, res.channel, res.ts, token, deps);
+  }
+}
+
+// Slack errors that mean the previous pin is already gone: nothing to undo.
+const GONE_PIN_ERRORS = ['no_pin', 'message_not_found', 'channel_not_found', 'not_pinned'];
+
+// Pins the new poll, then unpins the poll this schedule pinned last time. The
+// new one is pinned first, so a failed pin leaves the previous one in place.
+// The last pinned message is kept in the database, so restarts don't lose it.
+async function pinAndUnpinPrevious(poll, channel, ts, token, { app, scheduledPinsCol }) {
+  const name = poll.name || poll.question;
+
+  try {
+    await app.client.pins.add({ token, channel, timestamp: ts });
+  } catch (e) {
+    const error = e && e.data && e.data.error;
+    if (error === 'not_in_channel') {
+      console.error(`[scheduled-polls] "${name}": cannot pin, the app is not a member of ${channel}. Invite it with /invite.`);
+    } else if (error === 'missing_scope') {
+      console.error(`[scheduled-polls] "${name}": cannot pin, reinstall the app to grant the pins:write scope.`);
+    } else {
+      console.error(`[scheduled-polls] "${name}": pinning failed:`, e && e.data ? e.data : e);
+    }
+    return;
+  }
+
+  if (!scheduledPinsCol) {
+    return;
+  }
+  const key = { name, team_id: poll.team_id || null };
+  const previous = await scheduledPinsCol.findOne(key);
+  await scheduledPinsCol.updateOne(key, { $set: { channel, ts } }, { upsert: true });
+
+  if (!previous || (previous.channel === channel && previous.ts === ts)) {
+    return;
+  }
+  try {
+    await app.client.pins.remove({ token, channel: previous.channel, timestamp: previous.ts });
+  } catch (e) {
+    const error = e && e.data && e.data.error;
+    if (!GONE_PIN_ERRORS.includes(error)) {
+      console.error(`[scheduled-polls] "${name}": unpinning the previous poll failed:`, e && e.data ? e.data : e);
+    }
+  }
 }
 
 function startScheduledPolls(deps) {

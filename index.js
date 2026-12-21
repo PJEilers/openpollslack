@@ -18,6 +18,7 @@ let orgCol = null;
 let votesCol = null;
 let closedCol = null;
 let hiddenCol = null;
+let scheduledPinsCol = null;
 
 let migrations = null;
 
@@ -32,6 +33,7 @@ try {
   votesCol = db.collection('votes');
   closedCol = db.collection('closed');
   hiddenCol = db.collection('hidden');
+  scheduledPinsCol = db.collection('scheduled_pins');
 
   migrations = new Migrations(db);
 } catch (e) {
@@ -58,7 +60,7 @@ const httpPort = process.env.PORT || port;
 const receiverOptions = {
   clientId: config.get('client_id'),
   clientSecret: config.get('client_secret'),
-  scopes: ['commands', 'chat:write.public', 'chat:write', 'groups:write'],
+  scopes: ['commands', 'chat:write.public', 'chat:write', 'groups:write', 'pins:write'],
   stateSecret: config.get('state_secret'),
   // Optional: the full OAuth redirect URL, e.g. https://example.com/slack/oauth_redirect.
   // Must be listed under the Slack app's OAuth & Permissions > Redirect URLs.
@@ -606,7 +608,7 @@ const modalBlockInput = {
 
   console.log(`Bolt app is running in ${socketMode ? 'Socket Mode' : 'HTTP mode'}!`);
 
-  require('./utils/scheduled-polls').startScheduledPolls({ app, orgCol, config, createPollView, createCmdFromInfos });
+  require('./utils/scheduled-polls').startScheduledPolls({ app, orgCol, scheduledPinsCol, config, createPollView, createCmdFromInfos });
 })();
 
 app.action('btn_add_choice', async ({ action, ack, body, client, context }) => {
